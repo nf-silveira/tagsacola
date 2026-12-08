@@ -22,19 +22,16 @@ jobs:
       name: production
       url: https://tagsacola.vercel.app
     env:
+      # O token é a única credencial: crie em https://vercel.com/account/tokens e salve como segredo.
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      # Identificadores públicos do projeto e do time (não são credenciais), iguais aos de `.vercel/repo.json`.
+      VERCEL_ORG_ID: team_p3aIzzMwbdlzCeQTJHFLNJAi
+      VERCEL_PROJECT_ID: prj_XPGOdtKfIX8BoqFfLcImEw53iekY
     steps:
-      - name: Validar segredos do deploy
+      - name: Validar token do deploy
         run: |
-          missing=""
-          [ -z "$VERCEL_TOKEN" ] && missing="$missing VERCEL_TOKEN"
-          [ -z "$VERCEL_ORG_ID" ] && missing="$missing VERCEL_ORG_ID"
-          [ -z "$VERCEL_PROJECT_ID" ] && missing="$missing VERCEL_PROJECT_ID"
-
-          if [ -n "$missing" ]; then
-            echo "::error::Configure os segredos:$missing (Settings → Secrets and variables → Actions)."
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Defina o segredo VERCEL_TOKEN. Crie um token em https://vercel.com/account/tokens e rode: gh secret set VERCEL_TOKEN -R nf-silveira/tagsacola"
             exit 1
           fi
 
