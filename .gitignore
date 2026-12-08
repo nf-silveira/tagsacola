@@ -45,3 +45,4 @@ pnpm-debug.log*
 
 # Documentação interna (mantida apenas localmente)
 .docs/
+.env*
