@@ -25,6 +25,7 @@ O foco não é gestão de pedidos, e sim velocidade, poucos cliques, confiabilid
 - [Scripts](#scripts)
 - [Testes automatizados](#testes-automatizados)
 - [CI/CD e deploy](#cicd-e-deploy)
+- [Dependências e advisories](#dependências-e-advisories)
 - [Impressão na Sweda SI-300](#impressão-na-sweda-si-300)
 - [Privacidade dos dados](#privacidade-dos-dados)
 - [Etapas de desenvolvimento](#etapas-de-desenvolvimento)
@@ -162,6 +163,7 @@ npm run test:run
 ## CI/CD e deploy
 
 - **Integração contínua:** `.github/workflows/ci.yml` roda em `pull_request` para `main` e `develop`, e em `push` para `main`, executando `npm ci` e `npm run verify` (lint, tipos, testes e build em sequência — os mesmos comandos que você roda localmente).
+- **Auditoria de dependências:** o job `npm audit` roda em paralelo ao `npm run verify` e falha o workflow quando há advisory `high` ou `critical` no `package-lock.json`. Ele aparece como check próprio no PR; hoje a proteção da `main` exige apenas `npm run verify` — para bloqueio também por advisory, inclua `"npm audit"` na lista de `contexts` do JSON de proteção abaixo.
 - **Gate de qualidade:** o deploy de produção só acontece depois que o workflow `CI` conclui com sucesso na `main`. O `vercel.json` desativa o deploy automático da `main` (`git.deploymentEnabled.main = false`) e `.github/workflows/deploy-production.yml` publica exatamente o commit testado usando a Vercel CLI.
 - **Segredos do deploy:** `VERCEL_TOKEN`, `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` em *Settings → Secrets and variables → Actions*. Sem eles o job falha com mensagem explícita e a produção permanece na última versão publicada.
 - **Proteção da `main`** (já aplicada): exige PR e o check `npm run verify` — o check tem o nome do job do workflow, não do passo. Para reaplicar com `gh` autenticado:
@@ -182,6 +184,49 @@ npm run test:run
   `restrictions: null` é obrigatório no corpo (sem o campo a API responde `422`); `null` mantém a branch aberta a qualquer PR, apenas com o CI exigido. Com `strict: true`, o PR precisa estar atualizado com a `main` para poder ser mergeado.
 
 - **Produção:** <https://tagsacola.vercel.app>
+
+---
+
+## Dependências e advisories
+
+Dois pontos observam as dependências: os alertas do GitHub (*Dependabot alerts*) e o job `npm audit` do CI, que falha o workflow quando existe advisory de severidade `high` ou `critical`.
+
+### Verificação
+
+```bash
+npm audit                        # advisories da árvore travada no package-lock.json
+npm ls <pacote>                  # quem puxa o pacote e qual versão está resolvida
+npm outdated                     # o que está fora das faixas declaradas
+```
+
+`npm audit` lê o `package-lock.json`, então funciona sem `node_modules` instalado — é por isso que o job do CI não precisa rodar `npm ci` antes. A versão que vale é a resolvida no lock: o audit às vezes mantém advisory em cache, e o `npm ls <pacote>` é a conferência confiável.
+
+### Atualização
+
+1. Tente resolver pela árvore, sem tocar no `package.json`:
+
+   ```bash
+   npm update <pacote>
+   npm ls <pacote>
+   ```
+
+   Funciona quando o range do pacote pai aceita a versão corrigida (ex.: `^11.0.5` aceita `11.0.11`).
+2. Só se os pais travarem a versão, force com `overrides` no `package.json` e regenere o lock:
+
+   ```json
+   "overrides": {
+     "minimatch": "^11.0.10"
+   }
+   ```
+
+   ```bash
+   npm install
+   ```
+3. Revise o diff do lock antes de commitar: `npm update` também sobe outros pacotes que compartilham a mesma faixa e pode trazer mudanças além do pacote alvo.
+4. Valide com `npm ls <pacote>` (nenhuma instância abaixo da versão corrigida) e `npm run verify`.
+5. Commite apenas `package-lock.json` (e `package.json`, quando houver `overrides`) no formato `🐛 fix(deps): <o que subiu>`.
+
+Instâncias antigas que aparecem em `npm ls` sob um pacote legado — como o `minimatch@3.x` do ESLint 8 dentro do `eslint-config-next` — seguem a faixa daquele pacote e não são alcançadas pela atualização; ficam fora do escopo enquanto não estiverem no range do advisory.
 
 ---
 
