@@ -29,3 +29,19 @@ jobs:
 
       - name: Verificar projeto
         run: npm run verify
+
+  audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Auditar dependências
+        run: npm audit --audit-level=high
