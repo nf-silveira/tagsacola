@@ -35,6 +35,11 @@ jobs:
             exit 1
           fi
 
+          if printf '%s' "$VERCEL_TOKEN" | grep -q '[/[:space:]]'; then
+            echo "::error::O segredo VERCEL_TOKEN contém caractere inválido (barra ou espaço). Gere um token novo em https://vercel.com/account/tokens e rode: gh secret set VERCEL_TOKEN -R nf-silveira/tagsacola"
+            exit 1
+          fi
+
       - name: Checkout do commit testado
         uses: actions/checkout@v4
         with:
@@ -53,10 +58,10 @@ jobs:
         run: npm install --global vercel@latest
 
       - name: Preparar ambiente de produção
-        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+        run: vercel pull --yes --environment=production
 
       - name: Build de produção
-        run: vercel build --prod --token="$VERCEL_TOKEN"
+        run: vercel build --prod
 
       - name: Publicar em produção
-        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+        run: vercel deploy --prebuilt --prod
