@@ -20,8 +20,11 @@ jobs:
     name: Deploy to Vercel
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    # Disparo manual cai em `production-manual`, que exige aprovação de um revisor.
+    # O fluxo automático permanece em `production` (o commit já passou pelo CI), para
+    # não bloquear cada merge em um gate humano.
     environment:
-      name: production
+      name: ${{ github.event_name == 'workflow_dispatch' && 'production-manual' || 'production' }}
       url: https://tagsacola.vercel.app
     env:
       # O token é a única credencial: crie em https://vercel.com/account/tokens e salve como segredo.
