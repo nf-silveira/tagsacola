@@ -166,6 +166,17 @@ npm run test:run
 - **Auditoria de dependências:** o job `npm audit` roda em paralelo ao `npm run verify` e falha o workflow quando há advisory `high` ou `critical` no `package-lock.json`. Ele aparece como check próprio no PR; hoje a proteção da `main` exige apenas `npm run verify` — para bloqueio também por advisory, inclua `"npm audit"` na lista de `contexts` do JSON de proteção abaixo.
 - **Gate de qualidade:** o deploy de produção só acontece depois que o workflow `CI` conclui com sucesso na `main`. O `vercel.json` desativa o deploy automático da `main` (`git.deploymentEnabled.main = false`) e `.github/workflows/deploy-production.yml` publica exatamente o commit testado usando a Vercel CLI.
 - **Deploy manual:** o workflow de CD também aceita `workflow_dispatch`, para republicar a `main` sem precisar de um novo commit — pela aba *Actions* (**Run workflow**) ou com `gh workflow run deploy-production.yml -R nf-silveira/tagsacola`. Nesse modo o checkout usa `github.sha` (o HEAD da ref escolhida, `main` por padrão), porque um disparo manual não tem o payload de `workflow_run`; por isso o botão só aparece na interface depois que o workflow está na `main`.
+- **Aprovação do deploy manual:** o disparo manual usa o environment `production-manual`, que exige aprovação de um revisor antes de publicar; o fluxo automático continua no environment `production`, sem gate humano, porque o commit já passou pelo CI. Revisores obrigatórios valem para o environment inteiro (não por evento) — por isso são dois environments. A configuração atual é `prevent_self_review: false` (o único mantenedor também é o revisor; ativá-lo travaria todo deploy manual), `can_admins_bypass: false` e branch policy restrita a branches protegidas. O run fica em *Waiting* e pode ser aprovado em *Actions → run → **Review deployments*** ou por API:
+
+  ```bash
+  RUN=<id do run>
+  ENV_ID=$(gh api repos/nf-silveira/tagsacola/actions/runs/$RUN/pending_deployments --jq '.[0].environment.id')
+  printf '{"environment_ids":[%s],"state":"approved"}' "$ENV_ID" > approve.json
+  gh api --method POST repos/nf-silveira/tagsacola/actions/runs/$RUN/pending_deployments --input approve.json
+  rm approve.json
+  ```
+
+  Sem aprovação em **30 dias** o run falha automaticamente. Nenhum segredo de environment existe hoje, então não há nada a duplicar entre `production` e `production-manual`.
 - **Segredo do deploy:** apenas `VERCEL_TOKEN`, criado em <https://vercel.com/account/tokens> e salvo com `gh secret set VERCEL_TOKEN -R nf-silveira/tagsacola` (ou em *Settings → Secrets and variables → Actions*). Os identificadores `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` não são credenciais e ficam declarados no próprio `deploy-production.yml`, iguais aos de `.vercel/repo.json`. Sem o token o job falha com mensagem explícita e a produção permanece na última versão publicada.
 - **Proteção da `main`** (já aplicada): exige PR e o check `npm run verify` — o check tem o nome do job do workflow, não do passo. Para reaplicar com `gh` autenticado:
 
